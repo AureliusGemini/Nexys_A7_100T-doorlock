@@ -66,4 +66,4 @@ The format follows [Semantic Versioning](https://semver.org/):
 
 ### Added
 
-- Initial structural door lock prototype using onboard slide switches (`SW[15:0]`) and pushbuttons (`BTNC`/`BTNU`/`BTNL`/`BTNR`/`BTND`)[cite: 5, 6].
+- Initial structural door lock prototype using onboard slide switches (`SW[15:0]`) and pushbuttons (`BTNC`/`BTNU`/`BTNL`/`BTNR`/`BTND`)
