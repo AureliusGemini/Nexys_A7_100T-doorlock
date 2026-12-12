@@ -1,0 +1,23 @@
+# Vivado generated build, cache, and hardware session directories
+*.cache/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+*.gen/
+*.srcs/utils_1/
+
+# Vivado logs, journals, and temporary files
+*.jou
+*.log
+*.str
+*.zip
+*.bit
+*.bin
+*.dcp
+.Xil/
+vivado*.backup.jou
+vivado*.backup.log
+
+# Repomix output
+repomix-output.*

@@ -10,26 +10,32 @@ entity door_lock_controller is
         DEFAULT_PASS : STD_LOGIC_VECTOR(15 downto 0) := x"2580"
     );
     Port (
-        clk          : in  STD_LOGIC;
-        reset        : in  STD_LOGIC;
-        key_value    : in  STD_LOGIC_VECTOR(3 downto 0);
-        key_pulse    : in  STD_LOGIC;
-        entered_bcd  : out STD_LOGIC_VECTOR(15 downto 0);
-        digit_valid  : out STD_LOGIC_VECTOR(3 downto 0);
-        cursor_pos   : out integer range 0 to 4;
-        led_ok       : out STD_LOGIC;
-        led_nok      : out STD_LOGIC;
-        led_open     : out STD_LOGIC;
-        led_chg_mode : out STD_LOGIC;
-        status_state : out STD_LOGIC_VECTOR(2 downto 0); -- "000"=Entry, "001"=bEnAr, "010"=SALAH, "011"=OVErridE, "100"=SAVEd
-        tone_trigger : out STD_LOGIC;
-        tone_is_good : out STD_LOGIC
+        clk            : in  STD_LOGIC;
+        reset_default  : in  STD_LOGIC; -- BTND: Restore default 2580 & lock door
+        override_btn   : in  STD_LOGIC; -- BTNR: Inside manual override
+        key_value      : in  STD_LOGIC_VECTOR(3 downto 0);
+        key_pulse      : in  STD_LOGIC;
+        entered_bcd    : out STD_LOGIC_VECTOR(15 downto 0);
+        digit_valid    : out STD_LOGIC_VECTOR(3 downto 0);
+        cursor_pos     : out integer range 0 to 4;
+        led_ok         : out STD_LOGIC;
+        led_nok        : out STD_LOGIC;
+        led_open       : out STD_LOGIC;
+        led_chg_mode   : out STD_LOGIC;
+        status_state   : out STD_LOGIC_VECTOR(2 downto 0); -- "000"=Entry, "001"=bEnAr, "010"=SALAH, "011"=OVErridE, "100"=SAVEd
+        tone_trigger   : out STD_LOGIC;
+        tone_is_good   : out STD_LOGIC
     );
 end door_lock_controller;
 
 architecture Behavioral of door_lock_controller is
     constant MAX_UNLOCK_TICKS : integer := (CLK_FREQ_HZ * UNLOCK_SEC) - 1;
     constant MAX_SAVED_TICKS  : integer := (CLK_FREQ_HZ * SAVED_SEC) - 1;
+
+    -- 2-FF synchronizers & edge detectors for BTND (Default) and BTNR (Override)
+    signal rst_sync0, rst_sync1 : STD_LOGIC := '0';
+    signal ovr_sync0, ovr_sync1, ovr_prev : STD_LOGIC := '0';
+    signal override_pulse : STD_LOGIC;
 
     signal pin_reg     : STD_LOGIC_VECTOR(15 downto 0) := x"0000";
     signal valid_mask  : STD_LOGIC_VECTOR(3 downto 0)  := "0000";
@@ -44,12 +50,21 @@ architecture Behavioral of door_lock_controller is
     signal timer_cnt   : integer range 0 to MAX_UNLOCK_TICKS := 0;
     signal saved_cnt   : integer range 0 to MAX_SAVED_TICKS  := 0;
 begin
+    override_pulse <= ovr_sync1 and (not ovr_prev);
+
     process(clk)
     begin
         if rising_edge(clk) then
+            rst_sync0 <= reset_default;
+            rst_sync1 <= rst_sync0;
+
+            ovr_sync0 <= override_btn;
+            ovr_sync1 <= ovr_sync0;
+            ovr_prev  <= ovr_sync1;
+
             tone_trigger <= '0';
 
-            if reset = '1' then
+            if rst_sync1 = '1' then -- BTND: Default Reset
                 pin_reg     <= x"0000";
                 valid_mask  <= "0000";
                 digit_cnt   <= 0;
@@ -63,7 +78,7 @@ begin
                 timer_cnt   <= 0;
                 saved_cnt   <= 0;
             else
-                -- 5-second auto-lock timer (clears "__bEnAr_" or "OVErridE" on relock)
+                -- 5-second auto-lock timer
                 if open_reg = '1' then
                     if timer_cnt = MAX_UNLOCK_TICKS then
                         open_reg  <= '0';
@@ -77,7 +92,7 @@ begin
                     end if;
                 end if;
 
-                -- 2-second confirmation timer for "__SAVEd_" after changing password
+                -- 2-second "__SAVEd_" timer after changing password
                 if saved_msg = '1' then
                     if saved_cnt = MAX_SAVED_TICKS then
                         saved_msg <= '0';
@@ -91,7 +106,21 @@ begin
                     end if;
                 end if;
 
-                if key_pulse = '1' then
+                -- BTNR: Inside Manual Override ("OVErridE" for 5s)
+                if override_pulse = '1' then
+                    open_reg     <= '1';
+                    timer_cnt    <= 0;
+                    ok_reg       <= '1';
+                    nok_reg      <= '0';
+                    chg_mode     <= '0';
+                    saved_msg    <= '0';
+                    valid_mask   <= "0000";
+                    digit_cnt    <= 0;
+                    stat_reg     <= "011";
+                    tone_trigger <= '1';
+                    tone_is_good <= '1';
+
+                elsif key_pulse = '1' then
                     if unsigned(key_value) <= 9 then
                         ok_reg    <= '0';
                         nok_reg   <= '0';
@@ -119,7 +148,7 @@ begin
                                 null;
                         end case;
 
-                    elsif key_value = x"A" then -- ENTER / CONFIRM
+                    elsif key_value = x"A" then -- ACK (Enter / Confirm)
                         if chg_mode = '1' then
                             if digit_cnt = 4 then
                                 stored_pass  <= pin_reg;
@@ -129,7 +158,7 @@ begin
                                 digit_cnt    <= 0;
                                 ok_reg       <= '1';
                                 nok_reg      <= '0';
-                                saved_msg    <= '1'; -- Show "__SAVEd_" for 2s (door stays locked)
+                                saved_msg    <= '1'; -- Show "__SAVEd_" for 2s
                                 saved_cnt    <= 0;
                                 stat_reg     <= "100";
                                 tone_trigger <= '1';
@@ -142,13 +171,13 @@ begin
                                 nok_reg      <= '0';
                                 open_reg     <= '1';
                                 timer_cnt    <= 0;
-                                stat_reg     <= "001"; -- "__bEnAr_" (clears after 5s)
+                                stat_reg     <= "001"; -- "__bEnAr_"
                                 tone_trigger <= '1';
                                 tone_is_good <= '1';
                             else
                                 ok_reg       <= '0';
                                 nok_reg      <= '1';
-                                stat_reg     <= "010"; -- "__SALAH_" (stays until 'B' or new key)
+                                stat_reg     <= "010"; -- "__SALAH_"
                                 tone_trigger <= '1';
                                 tone_is_good <= '0';
                             end if;
@@ -156,7 +185,7 @@ begin
                             digit_cnt  <= 0;
                         end if;
 
-                    elsif key_value = x"B" then -- CLEAR ENTRY / DISMISS SALAH
+                    elsif key_value = x"B" then -- BLANK (Delete / Back / Clear)
                         pin_reg    <= x"0000";
                         valid_mask <= "0000";
                         digit_cnt  <= 0;
@@ -165,7 +194,7 @@ begin
                         saved_msg  <= '0';
                         stat_reg   <= "000";
 
-                    elsif key_value = x"C" then -- TOGGLE CHANGE PASSWORD MODE ("nEUU")
+                    elsif key_value = x"C" then -- CHANGE (Toggle "CHNG" Mode)
                         chg_mode   <= not chg_mode;
                         pin_reg    <= x"0000";
                         valid_mask <= "0000";
@@ -175,20 +204,7 @@ begin
                         saved_msg  <= '0';
                         stat_reg   <= "000";
 
-                    elsif key_value = x"D" then -- INSIDE MANUAL OVERRIDE ("OVErridE" for 5s)
-                        open_reg     <= '1';
-                        timer_cnt    <= 0;
-                        ok_reg       <= '1';
-                        nok_reg      <= '0';
-                        chg_mode     <= '0';
-                        saved_msg    <= '0';
-                        valid_mask   <= "0000";
-                        digit_cnt    <= 0;
-                        stat_reg     <= "011";
-                        tone_trigger <= '1';
-                        tone_is_good <= '1';
-
-                    elsif key_value = x"E" then -- MANUAL RELOCK / CANCEL
+                    elsif key_value = x"E" then -- Manual Relock / Cancel
                         open_reg   <= '0';
                         timer_cnt  <= 0;
                         chg_mode   <= '0';

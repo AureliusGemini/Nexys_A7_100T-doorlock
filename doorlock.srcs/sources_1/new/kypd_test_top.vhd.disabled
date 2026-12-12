@@ -1,3 +1,4 @@
+-- LEGACY STANDALONE KEYPAD TEST (v0.2.0) ? Keep disabled; main top module is digital_door_lock_top
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;

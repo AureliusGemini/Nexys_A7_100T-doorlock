@@ -4,7 +4,8 @@ use IEEE.STD_LOGIC_1164.ALL;
 entity digital_door_lock_top is
     Port (
         Clk       : in  STD_LOGIC;
-        Rst       : in  STD_LOGIC;
+        BTND      : in  STD_LOGIC; -- Default reset (restores 2580 & locks door)
+        BTNR      : in  STD_LOGIC; -- Inside manual override
         JA        : inout STD_LOGIC_VECTOR(10 downto 1);
         JC_BUZZER : out STD_LOGIC;
         LED       : out STD_LOGIC_VECTOR(3 downto 0);
@@ -49,20 +50,21 @@ begin
 
     u_ctrl : entity work.door_lock_controller
         port map (
-            clk          => Clk,
-            reset        => Rst,
-            key_value    => key_val,
-            key_pulse    => key_pulse,
-            entered_bcd  => entered_bcd,
-            digit_valid  => digit_valid,
-            cursor_pos   => cursor_pos,
-            led_ok       => LED(0),
-            led_nok      => LED(1),
-            led_open     => LED(2),
-            led_chg_mode => chg_mode_sig,
-            status_state => status_state,
-            tone_trigger => tone_trig,
-            tone_is_good => tone_good
+            clk           => Clk,
+            reset_default => BTND,
+            override_btn  => BTNR,
+            key_value     => key_val,
+            key_pulse     => key_pulse,
+            entered_bcd   => entered_bcd,
+            digit_valid   => digit_valid,
+            cursor_pos    => cursor_pos,
+            led_ok        => LED(0),
+            led_nok       => LED(1),
+            led_open      => LED(2),
+            led_chg_mode  => chg_mode_sig,
+            status_state  => status_state,
+            tone_trigger  => tone_trig,
+            tone_is_good  => tone_good
         );
 
     u_disp : entity work.seven_seg_display

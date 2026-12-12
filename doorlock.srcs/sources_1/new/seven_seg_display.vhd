@@ -8,7 +8,7 @@ entity seven_seg_display is
         bcd_digits   : in  STD_LOGIC_VECTOR(15 downto 0);
         digit_valid  : in  STD_LOGIC_VECTOR(3 downto 0); -- Bit 3=AN7 (far left) .. Bit 0=AN4
         cursor_pos   : in  integer range 0 to 4;         -- 0=AN7, 1=AN6, 2=AN5, 3=AN4, 4=done
-        chg_mode     : in  STD_LOGIC;                    -- '0'=Right 4 blank, '1'=Right 4 shows "nEUU"
+        chg_mode     : in  STD_LOGIC;                    -- '0'=Right 4 blank, '1'=Right 4 shows "CHNG"
         status_state : in  STD_LOGIC_VECTOR(2 downto 0); -- "000"=Entry, "001"=bEnAr, "010"=SALAH, "011"=OVErridE, "100"=SAVEd
         comA         : out STD_LOGIC_VECTOR(7 downto 0);
         Seg          : out STD_LOGIC_VECTOR(7 downto 0)
@@ -91,7 +91,7 @@ begin
         else
             -- PIN Entry Mode:
             -- Left 4 digits (AN7..AN4): Entered PIN + DP dot pointer
-            -- Right 4 digits (AN3..AN0): Blank normally; shows "nEUU" only when chg_mode = '1'
+            -- Right 4 digits (AN3..AN0): Blank normally; shows "CHNG" only when chg_mode = '1'
             if anode_idx >= 4 then
                 comA(anode_idx) <= '0';
 
@@ -134,12 +134,12 @@ begin
                     Seg <= "11111111"; -- Blank
                 end if;
             elsif chg_mode = '1' then
-                -- Right 4 digits (AN3..AN0): Show "nEUU" ("NEW") only while Change Mode is active
+                -- Right 4 digits (AN3..AN0): Show "CHNG" while Change-Password Mode is active
                 case anode_idx is
-                    when 3 => comA(3) <= '0'; Seg <= "10101011"; -- n
-                    when 2 => comA(2) <= '0'; Seg <= "10000110"; -- E
-                    when 1 => comA(1) <= '0'; Seg <= "11100011"; -- U
-                    when others => comA(0) <= '0'; Seg <= "11100011"; -- U
+                    when 3 => comA(3) <= '0'; Seg <= "11000110"; -- C
+                    when 2 => comA(2) <= '0'; Seg <= "10001001"; -- H
+                    when 1 => comA(1) <= '0'; Seg <= "10101011"; -- n
+                    when others => comA(0) <= '0'; Seg <= "10010000"; -- G
                 end case;
             end if;
         end if;
